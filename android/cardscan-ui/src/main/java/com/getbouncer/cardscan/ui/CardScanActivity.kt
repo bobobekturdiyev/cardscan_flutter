@@ -204,6 +204,11 @@ open class CardScanActivity :
 
     private var pan: String? = null
 
+    // Logo path from Intent (nullable - optional)
+    override val logoPath: String? by lazy {
+        intent.getStringExtra("logoPath")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
     }

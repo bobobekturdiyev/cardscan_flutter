@@ -31,6 +31,7 @@ class CardscanFlutterPlugin : FlutterPlugin,
         private const val REQUEST_CODE_SCAN = 1001
         private const val INTENT_PARAM_REQUEST = "request"
         private const val INTENT_PARAM_RESULT = "result"
+        private const val INTENT_PARAM_LOGO_PATH = "logoPath"
     }
 
     private lateinit var channel: MethodChannel
@@ -53,7 +54,8 @@ class CardscanFlutterPlugin : FlutterPlugin,
                 val enableNameExtraction = call.argument<Boolean>("enableNameExtraction") ?: false
                 val enableExpiryExtraction = call.argument<Boolean>("enableExpiryExtraction") ?: false
                 val enableEnterManually = call.argument<Boolean>("enableEnterManually") ?: true
-                launchCardScanner(enableNameExtraction, enableExpiryExtraction, enableEnterManually, result)
+                val logoPath = call.argument<String>("logoPath")
+                launchCardScanner(enableNameExtraction, enableExpiryExtraction, enableEnterManually, logoPath, result)
             }
             else -> result.notImplemented()
         }
@@ -63,6 +65,7 @@ class CardscanFlutterPlugin : FlutterPlugin,
         enableNameExtraction: Boolean,
         enableExpiryExtraction: Boolean,
         enableEnterManually: Boolean,
+        logoPath: String?,
         result: Result
     ) {
         val currentActivity = activity
@@ -89,6 +92,7 @@ class CardscanFlutterPlugin : FlutterPlugin,
 
         val intent = Intent(currentActivity, CardScanActivity::class.java).apply {
             putExtra(INTENT_PARAM_REQUEST, params)
+            logoPath?.let { putExtra(INTENT_PARAM_LOGO_PATH, it) }
         }
 
         pendingResult = result

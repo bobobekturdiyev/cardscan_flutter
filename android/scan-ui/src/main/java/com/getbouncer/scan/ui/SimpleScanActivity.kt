@@ -3,6 +3,7 @@ package com.getbouncer.scan.ui
 import android.annotation.SuppressLint
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.PointF
 import android.graphics.Typeface
 import android.os.Bundle
@@ -135,9 +136,15 @@ abstract class SimpleScanActivity : ScanActivity() {
      */
     protected open val debugOverlayView: DebugOverlay by lazy { DebugOverlay(this) }
 
-    private val logoView: ImageView by lazy { ImageView(this) }
+    protected open val logoView: ImageView by lazy { ImageView(this) }
 
     protected open val versionTextView: TextView by lazy { TextView(this) }
+
+    /**
+     * Optional logo path. Override this in subclasses to provide a custom logo.
+     * If null, logo will be hidden.
+     */
+    protected open val logoPath: String? = null
 
     /**
      * The aspect ratio of the view finder.
@@ -343,6 +350,9 @@ abstract class SimpleScanActivity : ScanActivity() {
         } else {
             instructionsTextView.setTextColor(getColorByRes(R.color.bouncerInstructionsColorLight))
         }
+        
+        // Hide instructionsTextView (replaced by logoView)
+        instructionsTextView.hide()
     }
 
     protected open fun setupSecurityNoticeUi() {
@@ -380,18 +390,27 @@ abstract class SimpleScanActivity : ScanActivity() {
     }
 
     private fun setupLogoUi() {
-        if (isBackgroundDark()) {
-            logoView.setImageDrawable(
-                ContextCompat.getDrawable(this, R.drawable.bouncer_logo_dark_background)
-            )
-        } else {
-            logoView.setImageDrawable(
-                ContextCompat.getDrawable(this, R.drawable.bouncer_logo_light_background)
-            )
-        }
-
         logoView.contentDescription = getString(R.string.bouncer_cardscan_logo)
-        logoView.setVisible(Config.displayLogo)
+        
+        // Load logo from provided path if available, otherwise hide
+        val path = logoPath
+        if (path != null && path.isNotEmpty()) {
+            try {
+                val bitmap = android.graphics.BitmapFactory.decodeFile(path)
+                if (bitmap != null) {
+                    logoView.setImageBitmap(bitmap)
+                    logoView.setVisible(true)
+                } else {
+                    logoView.setVisible(false)
+                }
+            } catch (e: Exception) {
+                // If loading fails, hide logo
+                logoView.setVisible(false)
+            }
+        } else {
+            // No logo path provided, hide logo
+            logoView.setVisible(false)
+        }
     }
 
     private fun setupVersionUi() {
@@ -606,15 +625,19 @@ abstract class SimpleScanActivity : ScanActivity() {
     }
 
     private fun setupLogoConstraints() {
+        // Position logo where instructionsTextView was (below viewFinderWindowView)
         logoView.layoutParams = ConstraintLayout.LayoutParams(
-            dpToPixels(LOGO_WIDTH_DP), // width
+            0, // width
             ViewGroup.LayoutParams.WRAP_CONTENT, // height
         ).apply {
-            topMargin = resources.getDimensionPixelSize(R.dimen.bouncerLogoMargin)
+            topMargin = resources.getDimensionPixelSize(R.dimen.bouncerInstructionsMargin)
+            bottomMargin = resources.getDimensionPixelSize(R.dimen.bouncerInstructionsMargin)
+            marginStart = resources.getDimensionPixelSize(R.dimen.bouncerInstructionsMargin)
+            marginEnd = resources.getDimensionPixelSize(R.dimen.bouncerInstructionsMargin)
         }
 
         logoView.addConstraints {
-            connect(it.id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+            connect(it.id, ConstraintSet.BOTTOM, viewFinderWindowView.id, ConstraintSet.TOP)
             connect(it.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
             connect(it.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
         }
@@ -654,12 +677,14 @@ abstract class SimpleScanActivity : ScanActivity() {
     }
 
     protected open fun displayState(newState: ScanState, previousState: ScanState?) {
+        // Always hide instructionsTextView (replaced by logoView)
+        instructionsTextView.hide()
+        
         when (newState) {
             is ScanState.NotFound -> {
                 viewFinderBackgroundView.setBackgroundColor(getColorByRes(R.color.bouncerNotFoundBackground))
                 viewFinderWindowView.setBackgroundResource(R.drawable.bouncer_card_background_not_found)
                 viewFinderBorderView.startAnimation(R.drawable.bouncer_card_border_not_found)
-                instructionsTextView.setText(R.string.bouncer_card_scan_instructions)
                 cardNumberTextView.hide()
                 cardNameTextView.hide()
             }
@@ -667,27 +692,21 @@ abstract class SimpleScanActivity : ScanActivity() {
                 viewFinderBackgroundView.setBackgroundColor(getColorByRes(R.color.bouncerFoundBackground))
                 viewFinderWindowView.setBackgroundResource(R.drawable.bouncer_card_background_found)
                 viewFinderBorderView.startAnimation(R.drawable.bouncer_card_border_found)
-                instructionsTextView.setText(R.string.bouncer_card_scan_instructions)
-                instructionsTextView.show()
             }
             is ScanState.FoundLong -> {
                 viewFinderBackgroundView.setBackgroundColor(getColorByRes(R.color.bouncerFoundBackground))
                 viewFinderWindowView.setBackgroundResource(R.drawable.bouncer_card_background_found)
                 viewFinderBorderView.startAnimation(R.drawable.bouncer_card_border_found_long)
-                instructionsTextView.setText(R.string.bouncer_card_scan_instructions)
-                instructionsTextView.show()
             }
             is ScanState.Correct -> {
                 viewFinderBackgroundView.setBackgroundColor(getColorByRes(R.color.bouncerCorrectBackground))
                 viewFinderWindowView.setBackgroundResource(R.drawable.bouncer_card_background_correct)
                 viewFinderBorderView.startAnimation(R.drawable.bouncer_card_border_correct)
-                instructionsTextView.hide()
             }
             is ScanState.Wrong -> {
                 viewFinderBackgroundView.setBackgroundColor(getColorByRes(R.color.bouncerWrongBackground))
                 viewFinderWindowView.setBackgroundResource(R.drawable.bouncer_card_background_wrong)
                 viewFinderBorderView.startAnimation(R.drawable.bouncer_card_border_wrong)
-                instructionsTextView.setText(R.string.bouncer_scanned_wrong_card)
             }
         }
     }
