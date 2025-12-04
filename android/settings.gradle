@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        google()
+    }
+}
+
+rootProject.name = 'cardscan_flutter'
+
+include ':cardscan-ui'
+include ':scan-camera'
+include ':scan-camera2'
+include ':scan-camerax'
+include ':scan-framework'
+include ':scan-payment'
+include ':scan-payment-full'
+include ':scan-payment-minimal'
+include ':scan-ui'
+include ':tensorflow-lite'
+include ':tensorflow-lite-arm-only'

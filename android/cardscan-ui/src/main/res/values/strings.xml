@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bouncer_processing_card">Processing, please wait</string>
+
+    <string name="bouncer_enter_card_manually" description="Text shown at the bottom of the screen offering for the user to type in card details manually">Enter card manually</string>
+
+    <string name="bouncer_debug_description" description="Accessibility description of the debug preview window">card debug window</string>
+</resources>
