@@ -13,6 +13,7 @@ class CardScan {
   static Future<CardResult> show({
     bool enableEnterManually = true,
     String? logoPath,
+    String? contentText,
   }) async {
     try {
       // Convert asset path to actual file path if needed
@@ -24,6 +25,7 @@ class CardScan {
       final dynamic result = await _channel.invokeMethod('showCardScanner', {
         'enableEnterManually': enableEnterManually,
         'logoPath': actualLogoPath,
+        'contentText': contentText,
       });
 
       if (result == null) {

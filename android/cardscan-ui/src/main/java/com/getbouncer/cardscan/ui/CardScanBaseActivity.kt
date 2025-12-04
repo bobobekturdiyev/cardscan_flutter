@@ -25,6 +25,7 @@ import com.getbouncer.scan.ui.ScanResultListener
 import com.getbouncer.scan.ui.SimpleScanActivity
 import com.getbouncer.scan.ui.util.getColorByRes
 import com.getbouncer.scan.ui.util.setTextSizeByRes
+import com.getbouncer.scan.ui.util.hide
 import com.getbouncer.scan.ui.util.setVisible
 import com.getbouncer.scan.ui.util.show
 import kotlinx.coroutines.Dispatchers
@@ -84,49 +85,28 @@ abstract class CardScanBaseActivity :
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        enterCardManuallyTextView.setOnClickListener { enterCardManually() }
+        // enterCardManuallyTextView is hidden, no click listener needed
     }
 
     override fun addUiComponents() {
         super.addUiComponents()
-        appendUiComponents(enterCardManuallyTextView)
+        // Don't add enterCardManuallyTextView - removed from UI
     }
 
     override fun setupUiComponents() {
         super.setupUiComponents()
-
-        enterCardManuallyTextView.text = getString(R.string.bouncer_enter_card_manually)
-        enterCardManuallyTextView.setTextSizeByRes(R.dimen.bouncerEnterCardManuallyTextSize)
-        enterCardManuallyTextView.gravity = Gravity.CENTER
-
-        enterCardManuallyTextView.setVisible(enableEnterCardManually)
-
-        if (isBackgroundDark()) {
-            enterCardManuallyTextView.setTextColor(getColorByRes(R.color.bouncerEnterCardManuallyColorDark))
-        } else {
-            enterCardManuallyTextView.setTextColor(getColorByRes(R.color.bouncerEnterCardManuallyColorLight))
-        }
+        // Hide enterCardManuallyTextView
+        enterCardManuallyTextView.hide()
     }
 
     override fun setupUiConstraints() {
         super.setupUiConstraints()
+        // No constraints needed for enterCardManuallyTextView - it's hidden
+    }
 
-        enterCardManuallyTextView.layoutParams = ConstraintLayout.LayoutParams(
-            ConstraintLayout.LayoutParams.WRAP_CONTENT, // width
-            ConstraintLayout.LayoutParams.WRAP_CONTENT, // height
-        ).apply {
-            marginStart = resources.getDimensionPixelSize(R.dimen.bouncerEnterCardManuallyMargin)
-            marginEnd = resources.getDimensionPixelSize(R.dimen.bouncerEnterCardManuallyMargin)
-            bottomMargin = resources.getDimensionPixelSize(R.dimen.bouncerEnterCardManuallyMargin)
-            topMargin = resources.getDimensionPixelSize(R.dimen.bouncerEnterCardManuallyMargin)
-        }
-
-        enterCardManuallyTextView.addConstraints {
-            connect(it.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
-            connect(it.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
-            connect(it.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
-        }
+    override fun setupSwapCameraButtonViewUi() {
+        // Don't call super - completely override to hide the button
+        swapCameraButtonView.setVisible(false)
     }
 
     /**

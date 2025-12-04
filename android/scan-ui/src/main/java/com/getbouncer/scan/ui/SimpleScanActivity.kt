@@ -102,14 +102,17 @@ abstract class SimpleScanActivity : ScanActivity() {
     protected open val instructionsTextView: TextView by lazy { TextView(this) }
 
     /**
-     * The icon used to display a lock to indicate that the scanned card is secure.
+     * The content text view (optional, nullable).
+     * Override contentText in subclasses to provide custom content.
      */
-    protected open val securityIconView: ImageView by lazy { ImageView(this) }
-
-    /**
-     * The text view used to inform the user that the scanned card is secure.
-     */
-    protected open val securityTextView: TextView by lazy { TextView(this) }
+    protected open val contentView: TextView? by lazy { 
+        val text = contentText
+        if (text != null && text.isNotEmpty()) {
+            TextView(this)
+        } else {
+            null
+        }
+    }
 
     /**
      * The background that draws the user focus to the view finder.
@@ -145,6 +148,12 @@ abstract class SimpleScanActivity : ScanActivity() {
      * If null, logo will be hidden.
      */
     protected open val logoPath: String? = null
+
+    /**
+     * Optional content text. Override this in subclasses to provide custom content.
+     * If null, contentView will be null and hidden.
+     */
+    protected open val contentText: String? = null
 
     /**
      * The aspect ratio of the view finder.
@@ -227,8 +236,6 @@ abstract class SimpleScanActivity : ScanActivity() {
             viewFinderBackgroundView,
             viewFinderWindowView,
             viewFinderBorderView,
-            securityIconView,
-            securityTextView,
             instructionsTextView,
             closeButtonView,
             torchButtonView,
@@ -240,6 +247,8 @@ abstract class SimpleScanActivity : ScanActivity() {
             logoView,
             versionTextView,
         )
+        // Add contentView only if it's not null
+        contentView?.let { appendUiComponents(it) }
     }
 
     /**
@@ -258,7 +267,7 @@ abstract class SimpleScanActivity : ScanActivity() {
         setupSwapCameraButtonViewUi()
         setupViewFinderViewUI()
         setupInstructionsViewUi()
-        setupSecurityNoticeUi()
+        setupContentViewUi()
         setupCardDetailsUi()
         setupDebugUi()
     }
@@ -355,17 +364,25 @@ abstract class SimpleScanActivity : ScanActivity() {
         instructionsTextView.hide()
     }
 
-    protected open fun setupSecurityNoticeUi() {
-        securityTextView.text = getString(R.string.bouncer_card_scan_security)
-        securityTextView.setTextSizeByRes(R.dimen.bouncerSecurityTextSize)
-        securityIconView.contentDescription = getString(R.string.bouncer_security_description)
+    protected open fun setupContentViewUi() {
+        contentView?.let { view ->
+            val text = contentText
+            view.text = text ?: ""
+            view.setTextSizeByRes(R.dimen.bouncerSecurityTextSize)
+            view.gravity = Gravity.CENTER
 
-        if (isBackgroundDark()) {
-            securityTextView.setTextColor(getColorByRes(R.color.bouncerSecurityColorDark))
-            securityIconView.setDrawable(R.drawable.bouncer_lock_dark)
-        } else {
-            securityTextView.setTextColor(getColorByRes(R.color.bouncerSecurityColorLight))
-            securityIconView.setDrawable(R.drawable.bouncer_lock_light)
+            if (isBackgroundDark()) {
+                view.setTextColor(getColorByRes(R.color.bouncerSecurityColorDark))
+            } else {
+                view.setTextColor(getColorByRes(R.color.bouncerSecurityColorLight))
+            }
+            
+            // Show only if contentText is provided
+            if (text != null && text.isNotEmpty()) {
+                view.setVisible(true)
+            } else {
+                view.setVisible(false)
+            }
         }
     }
 
@@ -430,7 +447,7 @@ abstract class SimpleScanActivity : ScanActivity() {
         setupSwapCameraButtonViewConstraints()
         setupViewFinderConstraints()
         setupInstructionsViewConstraints()
-        setupSecurityNoticeConstraints()
+        setupContentViewConstraints()
         setupCardDetailsConstraints()
         setupDebugConstraints()
     }
@@ -537,35 +554,21 @@ abstract class SimpleScanActivity : ScanActivity() {
         }
     }
 
-    protected open fun setupSecurityNoticeConstraints() {
-        securityIconView.layoutParams = ConstraintLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, // width
-            0, // height
-        ).apply {
-            marginEnd = resources.getDimensionPixelSize(R.dimen.bouncerSecurityIconMargin)
-        }
+    protected open fun setupContentViewConstraints() {
+        contentView?.let { view ->
+            view.layoutParams = ConstraintLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, // width
+                ViewGroup.LayoutParams.WRAP_CONTENT, // height
+            ).apply {
+                topMargin = resources.getDimensionPixelSize(R.dimen.bouncerSecurityMargin)
+                bottomMargin = resources.getDimensionPixelSize(R.dimen.bouncerSecurityMargin)
+            }
 
-        securityTextView.layoutParams = ConstraintLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, // width
-            ViewGroup.LayoutParams.WRAP_CONTENT, // height
-        ).apply {
-            topMargin = resources.getDimensionPixelSize(R.dimen.bouncerSecurityMargin)
-            bottomMargin = resources.getDimensionPixelSize(R.dimen.bouncerSecurityMargin)
-        }
-
-        securityIconView.addConstraints {
-            connect(it.id, ConstraintSet.TOP, securityTextView.id, ConstraintSet.TOP)
-            connect(it.id, ConstraintSet.BOTTOM, securityTextView.id, ConstraintSet.BOTTOM)
-            connect(it.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
-            connect(it.id, ConstraintSet.END, securityTextView.id, ConstraintSet.START)
-
-            setHorizontalChainStyle(it.id, ConstraintSet.CHAIN_PACKED)
-        }
-
-        securityTextView.addConstraints {
-            connect(it.id, ConstraintSet.TOP, viewFinderWindowView.id, ConstraintSet.BOTTOM)
-            connect(it.id, ConstraintSet.START, securityIconView.id, ConstraintSet.END)
-            connect(it.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            view.addConstraints {
+                connect(it.id, ConstraintSet.TOP, viewFinderWindowView.id, ConstraintSet.BOTTOM)
+                connect(it.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                connect(it.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+            }
         }
     }
 

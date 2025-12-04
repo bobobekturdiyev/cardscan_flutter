@@ -209,6 +209,11 @@ open class CardScanActivity :
         intent.getStringExtra("logoPath")
     }
 
+    // Content text from Intent (nullable - optional)
+    override val contentText: String? by lazy {
+        intent.getStringExtra("contentText")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
     }
