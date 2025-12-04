@@ -117,9 +117,7 @@ class CardscanFlutterPlugin : FlutterPlugin,
         if (resultCode == Activity.RESULT_OK && scanResult is Completed) {
             val card = scanResult.scannedCard
             val payload = mapOf(
-                "pan" to (card.pan ?: ""),
-                "cardHolderName" to (card.cardholderName ?: ""),
-                "expireDate" to formatExpiry(card.expiryMonth, card.expiryYear)
+                "pan" to (card.pan ?: "")
             )
             callback.success(payload)
             return true
@@ -162,16 +160,6 @@ class CardscanFlutterPlugin : FlutterPlugin,
         } else {
             @Suppress("DEPRECATION")
             getParcelableExtra(INTENT_PARAM_RESULT)
-        }
-    }
-
-    private fun formatExpiry(month: String?, year: String?): String {
-        val normalizedMonth = month?.takeIf { it.isNotBlank() }?.padStart(2, '0')
-        val normalizedYear = year?.takeIf { it.isNotBlank() }?.takeLast(2)
-        return if (normalizedMonth != null && normalizedYear != null) {
-            "$normalizedMonth/$normalizedYear"
-        } else {
-            ""
         }
     }
 

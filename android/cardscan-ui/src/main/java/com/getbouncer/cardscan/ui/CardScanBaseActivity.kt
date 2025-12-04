@@ -1,6 +1,8 @@
 package com.getbouncer.cardscan.ui
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.util.Size
 import android.view.Gravity
@@ -9,6 +11,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import com.getbouncer.cardscan.ui.result.MainLoopAggregator
 import com.getbouncer.cardscan.ui.result.MainLoopState
+import com.getbouncer.scan.payment.card.getCardIssuer
 import com.getbouncer.scan.framework.AggregateResultListener
 import com.getbouncer.scan.framework.AnalyzerLoopErrorListener
 import com.getbouncer.scan.framework.Config
@@ -69,6 +72,7 @@ abstract class CardScanBaseActivity :
 
     private var mainLoopIsProducingResults = AtomicBoolean(false)
     private val hasPreviousValidResult = AtomicBoolean(false)
+    private var isClosingEarly = AtomicBoolean(false)
 
     abstract override val scanFlow: CardScanFlow
 
@@ -158,10 +162,13 @@ abstract class CardScanBaseActivity :
             scanStat.trackResult("ocr_pan_observed")
         }
 
-        if (Config.displayScanResult) {
+        // Extract PAN from result
+        val detectedPan = if (Config.displayScanResult) {
             if (Config.isDebug && result.analyzerResult.ocr?.pan?.isNotEmpty() == true) {
-                cardNumberTextView.text = formatPan(result.analyzerResult.ocr.pan)
+                val pan = result.analyzerResult.ocr.pan
+                cardNumberTextView.text = formatPan(pan)
                 cardNumberTextView.show()
+                pan
             } else {
                 val mostLikelyPan = when (val state = result.state) {
                     is MainLoopState.Initial -> null
@@ -173,16 +180,57 @@ abstract class CardScanBaseActivity :
                 if (mostLikelyPan?.isNotEmpty() == true) {
                     cardNumberTextView.text = formatPan(mostLikelyPan)
                     cardNumberTextView.show()
+                    mostLikelyPan
+                } else {
+                    null
                 }
+            }
+        } else {
+            // Even if displayScanResult is false, extract PAN for early closing
+            when (val state = result.state) {
+                is MainLoopState.PanSatisfied -> state.pan
+                is MainLoopState.Finished -> state.pan
+                else -> null
             }
         }
 
-        when (result.state) {
-            is MainLoopState.Initial -> if (scanState !is ScanState.FoundLong) changeScanState(ScanState.NotFound)
-            is MainLoopState.PanFound -> changeScanState(ScanState.FoundLong)
-            is MainLoopState.PanSatisfied -> changeScanState(ScanState.FoundLong)
-            is MainLoopState.CardSatisfied -> changeScanState(ScanState.FoundLong)
-            is MainLoopState.Finished -> changeScanState(ScanState.Correct)
+        // Close immediately when card number is displayed (before state changes and animations)
+        if (detectedPan != null && detectedPan.isNotEmpty() && !isClosingEarly.getAndSet(true)) {
+            // Unbind camera first
+            cameraAdapter.unbindFromLifecycle(this@CardScanBaseActivity)
+            
+            // Create scanned card with just the PAN
+            val scannedCard = ScannedCard(
+                pan = detectedPan,
+                expiryDay = null,
+                expiryMonth = null,
+                expiryYear = null,
+                networkName = getCardIssuer(detectedPan).displayName,
+                cvc = null,
+                cardholderName = null,
+                errorString = null,
+            )
+            
+            // Set result and close immediately (skip state change and completion loop)
+            val intent = Intent()
+                .putExtra(
+                    INTENT_PARAM_RESULT,
+                    CardScanSheetResult.Completed(scannedCard)
+                )
+            setResult(Activity.RESULT_OK, intent)
+            closeScanner()
+            return@launch
+        }
+
+        // Only update state if we're not closing early
+        if (!isClosingEarly.get()) {
+            when (result.state) {
+                is MainLoopState.Initial -> if (scanState !is ScanState.FoundLong) changeScanState(ScanState.NotFound)
+                is MainLoopState.PanFound -> changeScanState(ScanState.FoundLong)
+                is MainLoopState.PanSatisfied -> changeScanState(ScanState.FoundLong)
+                is MainLoopState.CardSatisfied -> changeScanState(ScanState.FoundLong)
+                is MainLoopState.Finished -> changeScanState(ScanState.Correct)
+            }
         }
 
         if (Config.isDebug) {

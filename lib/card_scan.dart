@@ -6,15 +6,9 @@ class CardScan {
     'uz.programmer.cardscan_flutter',
   );
 
-  static Future<CardResult> show({
-    bool enableNameExtraction = false,
-    bool enableExpiryExtraction = false,
-    bool enableEnterManually = true,
-  }) async {
+  static Future<CardResult> show({bool enableEnterManually = true}) async {
     try {
       final dynamic result = await _channel.invokeMethod('showCardScanner', {
-        'enableNameExtraction': enableNameExtraction,
-        'enableExpiryExtraction': enableExpiryExtraction,
         'enableEnterManually': enableEnterManually,
       });
 
