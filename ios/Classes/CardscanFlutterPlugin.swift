@@ -133,6 +133,10 @@ public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
       return
     }
     
+    // IMPORTANT: Disable stats/analytics FIRST - before any other configuration
+    // This prevents any data from being sent to external servers
+    vc.sendScanStats = false
+    
     // Configure modal presentation
     if UIDevice.current.userInterfaceIdiom == .pad {
       vc.modalPresentationStyle = .formSheet
@@ -140,16 +144,36 @@ public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
       vc.modalPresentationStyle = .fullScreen
     }
     
-    // Disable stats/analytics - don't send any data to external servers
-    vc.sendScanStats = false
+    // OPTIMIZATION: Enable torch/flash for better metallic/embossed card detection
+    // Torch creates shadows that make embossed numbers more visible
+    // Using moderate level (0.6) - not too bright, but enough to improve contrast
+    vc.torchLevel = 0.6
     
-    // Customize UI like the example
-    vc.allowSkip = enableEnterManually
+    // Customize UI - hide skip button
+    vc.allowSkip = false  // Always hide "Enter Card manually" button
     vc.stringDataSource = CustomStringsDataSource(contentText: contentText)
     
-    // Custom UI properties (matching the example style)
-    vc.hideBackButtonImage = true
-    vc.backButtonImageToTextDelta = 8.0
+    // Custom UI properties
+    // Set back button to use arrow icon instead of text
+    vc.hideBackButtonImage = false
+    var backArrowImage: UIImage?
+    
+    if #available(iOS 13.0, *) {
+      // Use SF Symbol if available (iOS 13+)
+      if let systemImage = UIImage(systemName: "chevron.left") {
+        backArrowImage = systemImage.withTintColor(.white, renderingMode: .alwaysOriginal)
+      }
+    }
+    
+    // Fallback to bundle image if SF Symbol not available
+    if backArrowImage == nil {
+      backArrowImage = UIImage(named: "back_arrow_white")
+    }
+    
+    if let image = backArrowImage {
+      vc.backButtonImage = image
+    }
+    vc.backButtonColor = UIColor.white
     vc.cornerColor = UIColor.systemGreen
     vc.torchButtonImage = ScanViewController.cameraImage()
     vc.torchButtonSize = CGSize(width: 44, height: 44)
@@ -161,9 +185,15 @@ public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
     vc.scanDelegate = delegate
     delegate.scanViewController = vc
     
+    // Store customization parameters - will customize before view appears
+    let uiCustomizer = UICustomizer(scanViewController: vc, logoPath: logoPath, contentText: contentText)
+    
     // Present the view controller
     DispatchQueue.main.async {
       topViewController.present(vc, animated: true)
+      // Customize UI immediately - if view is loaded, customize now
+      // Otherwise it will retry in customizeUI method
+      uiCustomizer.customizeUI()
     }
   }
   
@@ -183,6 +213,84 @@ public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
   }
 }
 
+// UI Customizer to modify UI without changing core logic
+@available(iOS 11.2, *)
+private class UICustomizer {
+  private weak var scanViewController: ScanViewController?
+  private let logoPath: String?
+  private let contentText: String?
+  private var logoImageView: UIImageView?
+  
+  init(scanViewController: ScanViewController, logoPath: String?, contentText: String?) {
+    self.scanViewController = scanViewController
+    self.logoPath = logoPath
+    self.contentText = contentText
+  }
+  
+  func customizeUI() {
+    guard let vc = scanViewController, vc.isViewLoaded else {
+      // Retry after a very short delay if view not loaded yet
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+        self.customizeUI()
+      }
+      return
+    }
+    
+    // 1. Hide skip button (Enter Card manually) - do this first
+    vc.skipButton.isHidden = true
+    
+    // 2. Hide scan card label and replace with logo if logoPath provided
+    if let logoPath = logoPath, !logoPath.isEmpty {
+      if let image = loadImage(from: logoPath) {
+        // Hide the label immediately
+        vc.scanCardLabel.isHidden = true
+        
+        // Create and add logo image view
+        let imageView = UIImageView(image: image)
+        imageView.contentMode = .scaleAspectFit
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        vc.view.addSubview(imageView)
+        
+        // Position it where scanCardLabel was, with bottom padding
+        NSLayoutConstraint.activate([
+          imageView.centerXAnchor.constraint(equalTo: vc.scanCardLabel.centerXAnchor),
+          imageView.bottomAnchor.constraint(equalTo: vc.scanCardLabel.bottomAnchor, constant: -16), // 16pt bottom padding
+          imageView.widthAnchor.constraint(lessThanOrEqualToConstant: 200),
+          imageView.heightAnchor.constraint(lessThanOrEqualToConstant: 60)
+        ])
+        
+        logoImageView = imageView
+      } else {
+        // Hide scan card label if logo failed to load
+        vc.scanCardLabel.isHidden = true
+      }
+    } else {
+      // Hide scan card label if no logo
+      vc.scanCardLabel.isHidden = true
+    }
+    
+    // 3. Update position card text with contentText if provided
+    if let contentText = contentText, !contentText.isEmpty {
+      vc.positionCardLabel.text = contentText
+    } else {
+      // Hide if no content text provided
+      vc.positionCardLabel.isHidden = true
+    }
+    
+    // 4. Back button image is already set in main code, but ensure text is hidden
+    vc.backButton.setTitle("", for: .normal)
+  }
+  
+  private func loadImage(from path: String) -> UIImage? {
+    // Try loading from file path
+    if FileManager.default.fileExists(atPath: path) {
+      return UIImage(contentsOfFile: path)
+    }
+    // Try loading from bundle
+    return UIImage(named: path)
+  }
+}
+
 // Custom strings data source for UI customization
 @available(iOS 11.2, *)
 private class CustomStringsDataSource: NSObject, FullScanStringsDataSource {
@@ -193,11 +301,13 @@ private class CustomStringsDataSource: NSObject, FullScanStringsDataSource {
   }
   
   func scanCard() -> String {
-    return contentText ?? "Scan Card"
+    // Return empty string if logo will be shown (to prevent flash of text)
+    return ""
   }
   
   func positionCard() -> String {
-    return "Position your card in the frame so the card number is visible"
+    // Return contentText if provided, otherwise empty (will be set in customizeUI)
+    return contentText ?? ""
   }
   
   func backButton() -> String {
