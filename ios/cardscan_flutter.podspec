@@ -15,12 +15,12 @@ A new Flutter plugin project.
   s.source           = { :path => '.' }
   # Include .mlmodel in source_files so Xcode compiles it and generates Swift classes
   # Xcode will automatically bundle the compiled .mlmodelc file
-  s.source_files = 'Classes/**/*.swift', 'CardScan/Classes/**/*.swift', 'CardScan/CardScan.h', 'CardScan/Classes/**/*.mlmodel'
-  s.public_header_files = 'CardScan/CardScan.h'
+  s.source_files = 'Classes/**/*.swift', 'CardScan/CardScan/Classes/**/*.swift', 'CardScan/CardScan/CardScan.h', 'CardScan/CardScan/Classes/**/*.mlmodel'
+  s.public_header_files = 'CardScan/CardScan/CardScan.h'
   # Include all resources - storyboard, assets, strings, etc.
   # Note: .mlmodel files are NOT in resources to avoid duplicate tasks - they're in source_files above
-  s.resources = 'CardScan/Resources/**/*'
-  s.preserve_paths = 'CardScan/Classes/**/*.mlmodel', 'CardScan/Resources/**/*'
+  s.resources = 'CardScan/CardScan/Resources/**/*'
+  s.preserve_paths = 'CardScan/CardScan/Classes/**/*.mlmodel', 'CardScan/CardScan/Resources/**/*'
   s.dependency 'Flutter'
   s.platform = :ios, '11.2'
   s.frameworks = 'CoreML', 'AVFoundation', 'UIKit'

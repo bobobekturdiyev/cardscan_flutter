@@ -154,33 +154,23 @@ import UIKit
             return nil
         }
         
-        // Get bundle - return nil if not found
-        guard let bundle = CSBundle.bundle() else {
-            print("CSBundle.bundle() returned nil - cannot create ScanViewController")
-            return nil
-        }
-        
+        // The forced unwrap here is intentional -- we expect this to crash
+        // if someone uses it with an invalid bundle
+        let bundle = CSBundle.bundle()!
         let storyboard = UIStoryboard(name: "CardScan", bundle: bundle)
-        let viewController = storyboard.instantiateViewController(withIdentifier: "scanCardViewController")
-        
-        // Safely cast to ScanViewController - the storyboard must have the class set correctly
-        guard let scanViewController = viewController as? ScanViewController else {
-            print("Failed to cast view controller to ScanViewController. Got type: \(type(of: viewController)). Storyboard class may not be set correctly.")
-            return nil
-        }
-        
-        scanViewController.scanDelegate = delegate
+        let viewController = storyboard.instantiateViewController(withIdentifier: "scanCardViewController") as! ScanViewController
+            viewController.scanDelegate = delegate
         
         if UIDevice.current.userInterfaceIdiom == .pad {
             // For the iPad you can use the full screen style but you have to select "requires full screen" in
             // the Info.plist to lock it in portrait mode. For iPads, we recommend using a formSheet, which
             // handles all orientations correctly.
-            scanViewController.modalPresentationStyle = .formSheet
+            viewController.modalPresentationStyle = .formSheet
         } else {
-            scanViewController.modalPresentationStyle = .fullScreen
+            viewController.modalPresentationStyle = .fullScreen
         }
         
-        return scanViewController
+        return viewController
     }
     
     @IBAction func backTextPress() {

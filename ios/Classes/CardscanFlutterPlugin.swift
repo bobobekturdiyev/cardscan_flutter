@@ -3,6 +3,7 @@ import UIKit
 
 public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
   private var result: FlutterResult?
+  private var scanDelegate: ScanDelegateImpl?
   
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "uz.programmer.cardscan_flutter", binaryMessenger: registrar.messenger())
@@ -69,9 +70,51 @@ public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
       topViewController = presented
     }
     
-    // Use SimpleScanViewController - it's programmatic (no storyboard needed) and was working before
+    // Configure CSBundle to use the bundle containing CardScan resources
+    // This must be done before creating ScanViewController
+    if CSBundle.cardScanBundle == nil {
+      // In Flutter plugins, resources from podspec s.resources are copied to Bundle.main
+      // However, sometimes they might be in the framework bundle
+      // Try multiple locations to find the storyboard
+      
+      var foundBundle: Bundle? = nil
+      
+      // 1. Try main bundle first (most common for Flutter plugins with s.resources)
+      if Bundle.main.path(forResource: "CardScan", ofType: "storyboard") != nil {
+        foundBundle = Bundle.main
+        print("CardScan: Found storyboard in Bundle.main")
+      }
+      // 2. Try plugin bundle (framework bundle)
+      else if let pluginBundle = Bundle(identifier: "com.getbouncer.CardScan") {
+        if pluginBundle.path(forResource: "CardScan", ofType: "storyboard") != nil {
+          foundBundle = pluginBundle
+          print("CardScan: Found storyboard in CardScan framework bundle")
+        }
+      }
+      // 3. Try bundle containing CSBundle class
+      else {
+        let classBundle = Bundle(for: CSBundle.self)
+        if classBundle.path(forResource: "CardScan", ofType: "storyboard") != nil {
+          foundBundle = classBundle
+          print("CardScan: Found storyboard in CSBundle class bundle")
+        } else {
+          // Last resort: use class bundle anyway
+          foundBundle = classBundle
+          print("CardScan: Using CSBundle class bundle as fallback")
+        }
+      }
+      
+      CSBundle.cardScanBundle = foundBundle ?? Bundle.main
+      
+      // Verify the bundle was set correctly
+      if let bundle = CSBundle.cardScanBundle, bundle.path(forResource: "CardScan", ofType: "storyboard") == nil {
+        print("CardScan WARNING: Storyboard not found in configured bundle: \(bundle.bundlePath)")
+      }
+    }
+    
+    // Use ScanViewController with custom UI (like the example)
     // Check if CardScan is supported
-    guard SimpleScanViewController.isCompatible() else {
+    guard ScanViewController.isCompatible() else {
       result(FlutterError(
         code: "NOT_SUPPORTED",
         message: "Card scanning is not supported on this device",
@@ -80,16 +123,42 @@ public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
       return
     }
     
-    // Create and configure the scan view controller
-    let vc = SimpleScanViewController.createViewController()
+    // Create ScanViewController with delegate
+    guard let vc = ScanViewController.createViewController(withDelegate: nil) else {
+      result(FlutterError(
+        code: "INIT_FAILED",
+        message: "Failed to create scan view controller. Bundle not found.",
+        details: nil
+      ))
+      return
+    }
+    
+    // Configure modal presentation
+    if UIDevice.current.userInterfaceIdiom == .pad {
+      vc.modalPresentationStyle = .formSheet
+    } else {
+      vc.modalPresentationStyle = .fullScreen
+    }
     
     // Disable stats/analytics - don't send any data to external servers
     vc.sendScanStats = false
     
-    let delegate = ScanDelegateImpl(plugin: self)
-    vc.delegate = delegate
+    // Customize UI like the example
+    vc.allowSkip = enableEnterManually
+    vc.stringDataSource = CustomStringsDataSource(contentText: contentText)
     
-    // Store reference
+    // Custom UI properties (matching the example style)
+    vc.hideBackButtonImage = true
+    vc.backButtonImageToTextDelta = 8.0
+    vc.cornerColor = UIColor.systemGreen
+    vc.torchButtonImage = ScanViewController.cameraImage()
+    vc.torchButtonSize = CGSize(width: 44, height: 44)
+    
+    // Create and set delegate BEFORE view loads to ensure it's available
+    // Store delegate as property to prevent deallocation
+    let delegate = ScanDelegateImpl(plugin: self)
+    self.scanDelegate = delegate
+    vc.scanDelegate = delegate
     delegate.scanViewController = vc
     
     // Present the view controller
@@ -109,31 +178,92 @@ public class CardscanFlutterPlugin: NSObject, FlutterPlugin {
       ))
     }
     self.result = nil
+    // Clear delegate reference after scan completes
+    self.scanDelegate = nil
   }
 }
 
+// Custom strings data source for UI customization
 @available(iOS 11.2, *)
-private class ScanDelegateImpl: NSObject, SimpleScanDelegate {
+private class CustomStringsDataSource: NSObject, FullScanStringsDataSource {
+  private let contentText: String?
+  
+  init(contentText: String?) {
+    self.contentText = contentText
+  }
+  
+  func scanCard() -> String {
+    return contentText ?? "Scan Card"
+  }
+  
+  func positionCard() -> String {
+    return "Position your card in the frame so the card number is visible"
+  }
+  
+  func backButton() -> String {
+    return "Back"
+  }
+  
+  func skipButton() -> String {
+    return "Enter card manually"
+  }
+  
+  func denyPermissionTitle() -> String {
+    return "Need camera access"
+  }
+  
+  func denyPermissionMessage() -> String {
+    return "Please enable camera access in your settings to scan your card"
+  }
+  
+  func denyPermissionButton() -> String {
+    return "OK"
+  }
+}
+
+// ScanDelegate implementation (matching the example)
+@available(iOS 11.2, *)
+private class ScanDelegateImpl: NSObject, ScanDelegate {
   weak var plugin: CardscanFlutterPlugin?
-  var scanViewController: SimpleScanViewController?
+  var scanViewController: ScanViewController?
   
   init(plugin: CardscanFlutterPlugin) {
     self.plugin = plugin
   }
   
-  func userDidCancelSimple(_ scanViewController: SimpleScanViewController) {
+  func userDidCancel(_ scanViewController: ScanViewController) {
+    print("userDidCancel called - dismissing scanner")
     scanViewController.dismiss(animated: true) {
+      print("Scanner dismissed - returning cancelled result")
       self.plugin?.handleScanResult(nil)
     }
   }
   
-  func userDidScanCardSimple(_ scanViewController: SimpleScanViewController, creditCard: CreditCard) {
+  func userDidScanCard(_ scanViewController: ScanViewController, creditCard: CreditCard) {
+    // Ensure we have a valid number
+    let pan = creditCard.number.trimmingCharacters(in: .whitespacesAndNewlines)
+    
     scanViewController.dismiss(animated: true) {
       // Return result to Flutter with only PAN (matching Android implementation)
+      // Format: Map<String, Any> with "pan" key
       let resultData: [String: Any] = [
-        "pan": creditCard.number
+        "pan": pan
       ]
+      print("Returning PAN to Flutter: \(pan)")
       self.plugin?.handleScanResult(resultData)
     }
+  }
+  
+  func userDidSkip(_ scanViewController: ScanViewController) {
+    print("userDidSkip called - dismissing scanner")
+    scanViewController.dismiss(animated: true) {
+      print("Scanner dismissed - returning cancelled result")
+      self.plugin?.handleScanResult(nil)
+    }
+  }
+  
+  @objc func userDidScanQrCode(_ scanViewController: ScanViewController, payload: String) {
+    // QR code scanning not used in this implementation
+    print("QR code scanned: \(payload)")
   }
 }

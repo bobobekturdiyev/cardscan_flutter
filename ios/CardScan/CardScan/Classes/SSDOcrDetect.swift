@@ -6,7 +6,6 @@
 //
 
 import CoreGraphics
-import CoreML
 import Foundation
 import UIKit
 
@@ -22,7 +21,6 @@ struct SSDOcrDetect {
     
     static var ssdOcrResource = "SSDOcr"
     static let ssdOcrExtension = "mlmodelc"
-    static let ssdOcrSourceExtension = "mlmodel"
     
     //SSD Model parameters
     static let sigma: Float = 0.5
@@ -65,23 +63,14 @@ struct SSDOcrDetect {
         if SSDOcrDetect.priors == nil{
             SSDOcrDetect.priors = OcrPriorsGen.combinePriors()
         }
-        
-        // Try to find compiled model first (.mlmodelc)
-        var ssdOcrUrl: URL?
-        if let compiledUrl = CSBundle.compiledModel(forResource: SSDOcrDetect.ssdOcrResource, withExtension: SSDOcrDetect.ssdOcrExtension) {
-            ssdOcrUrl = compiledUrl
-        } else if let sourceUrl = CSBundle.compiledModel(forResource: SSDOcrDetect.ssdOcrResource, withExtension: SSDOcrDetect.ssdOcrSourceExtension) {
-            // Fall back to source model (.mlmodel) - CoreML will compile it at runtime
-            ssdOcrUrl = sourceUrl
-        }
-        
-        guard let modelUrl = ssdOcrUrl else {
-            print("Could not find URL for ssd ocr model (tried .mlmodelc and .mlmodel)")
+        guard let ssdOcrUrl  = CSBundle.compiledModel(forResource: SSDOcrDetect.ssdOcrResource, withExtension: SSDOcrDetect.ssdOcrExtension) else {
+
+            print("Could not find URL for ssd ocr")
             return
         }
         
-        guard let ssdOcrModel = try? SSDOcr(contentsOf: modelUrl) else {
-            print("Could not load ssd ocr model from URL: \(modelUrl)")
+        guard let ssdOcrModel = try? SSDOcr(contentsOf: ssdOcrUrl) else {
+            print("Could not get contents of ssd ocr model with ssd ocr URL")
             return
         }
         
