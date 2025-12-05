@@ -39,6 +39,8 @@ flutter:
       android:
         package: uz.programmer.cardscan_flutter
         pluginClass: CardscanFlutterPlugin
+      ios:
+        pluginClass: CardscanFlutterPlugin
 
   # To add assets to your plugin package, add an assets section, like this:
   # assets:
